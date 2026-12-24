@@ -1,0 +1,302 @@
+{
+  "entities": {
+    "Equipment": {
+      "title": "Equipment",
+      "description": "Peralatan kamera, lensa, stabilizer, lighting, dan audio yang disewakan.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 100, "description": "Nama model alat" },
+        "brand": { "type": "string", "maxLength": 50, "description": "Merek pabrikan" },
+        "category": {
+          "type": "string",
+          "enum": ["Kamera", "Lensa", "Stabilizer", "Lighting", "Audio", "Aksesoris"],
+          "description": "Kategori peralatan"
+        },
+        "mount": { "type": "string", "maxLength": 40, "description": "Tipe mount atau sistem koneksi" },
+        "dailyRate": { "type": "number", "description": "Tarif sewa per hari dalam Rupiah" },
+        "weeklyDiscountPct": { "type": "number", "description": "Persentase diskon sewa 5+ hari (0-50)" },
+        "depositAmount": { "type": "number", "description": "Deposit jaminan per unit dalam Rupiah" },
+        "totalStock": { "type": "number", "description": "Total stok unit yang dimiliki (0-100)" },
+        "condition": { "type": "string", "maxLength": 40, "description": "Kondisi unit" },
+        "summary": { "type": "string", "maxLength": 500, "description": "Deskripsi singkat peralatan" },
+        "specs": { "type": "array", "description": "Maksimal 8 poin spesifikasi teknis" },
+        "imageKey": { "type": "string", "maxLength": 80, "description": "Kunci aset gambar lokal" },
+        "featured": { "type": "boolean", "description": "Ditampilkan di sorotan utama" },
+        "isActive": { "type": "boolean", "description": "Status aktif untuk disewa" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "brand",
+        "category",
+        "mount",
+        "dailyRate",
+        "weeklyDiscountPct",
+        "depositAmount",
+        "totalStock",
+        "condition",
+        "summary",
+        "specs",
+        "imageKey",
+        "featured",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StockReservation": {
+      "title": "StockReservation",
+      "description": "Blok ketersediaan stok non-PII per rentang tanggal untuk mencegah bentrok jadwal.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "equipmentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "quantity": { "type": "number" },
+        "startDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "endDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "status": {
+          "type": "string",
+          "enum": ["held", "confirmed", "cancelled", "returned"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bookingId",
+        "equipmentId",
+        "ownerId",
+        "quantity",
+        "startDate",
+        "endDate",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Pesanan sewa lengkap beserta data penyewa dan ringkasan pembayaran (PII terlindungi).",
+      "type": "object",
+      "properties": {
+        "bookingCode": { "type": "string", "maxLength": 24, "pattern": "^[A-Z0-9\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "customerEmail": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 30 },
+        "pickupMethod": { "type": "string", "enum": ["studio", "delivery"] },
+        "deliveryAddress": { "type": "string", "maxLength": 300 },
+        "idCardRef": { "type": "string", "maxLength": 60 },
+        "startDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "endDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "rentalDays": { "type": "number" },
+        "subtotal": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "deliveryFee": { "type": "number" },
+        "depositTotal": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["qris", "va_bca", "va_mandiri", "va_bni", "ewallet_gopay", "ewallet_ovo", "card"]
+        },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "paid", "refunded"] },
+        "bookingStatus": {
+          "type": "string",
+          "enum": ["pending_payment", "confirmed", "picked_up", "returned", "cancelled"]
+        },
+        "paymentRef": { "type": "string", "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "itemsCount": { "type": "number" },
+        "itemsSummary": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bookingCode",
+        "userId",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "pickupMethod",
+        "deliveryAddress",
+        "idCardRef",
+        "startDate",
+        "endDate",
+        "rentalDays",
+        "subtotal",
+        "discountAmount",
+        "deliveryFee",
+        "depositTotal",
+        "totalAmount",
+        "paymentMethod",
+        "paymentStatus",
+        "bookingStatus",
+        "paymentRef",
+        "notes",
+        "itemsCount",
+        "itemsSummary",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BookingItem": {
+      "title": "BookingItem",
+      "description": "Rincian unit peralatan dalam subcollection pesanan sewa.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "equipmentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "brand": { "type": "string", "maxLength": 50 },
+        "quantity": { "type": "number" },
+        "dailyRate": { "type": "number" },
+        "depositAmount": { "type": "number" },
+        "rentalDays": { "type": "number" },
+        "lineSubtotal": { "type": "number" }
+      },
+      "required": [
+        "bookingId",
+        "equipmentId",
+        "name",
+        "brand",
+        "quantity",
+        "dailyRate",
+        "depositAmount",
+        "rentalDays",
+        "lineSubtotal"
+      ]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Rekam transaksi pembayaran terintegrasi untuk setiap booking.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingCode": { "type": "string", "maxLength": 24, "pattern": "^[A-Z0-9\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "method": {
+          "type": "string",
+          "enum": ["qris", "va_bca", "va_mandiri", "va_bni", "ewallet_gopay", "ewallet_ovo", "card"]
+        },
+        "providerLabel": { "type": "string", "maxLength": 60 },
+        "accountCode": { "type": "string", "maxLength": 64 },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "settled", "failed", "refunded"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "settledAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bookingId",
+        "bookingCode",
+        "userId",
+        "method",
+        "providerLabel",
+        "accountCode",
+        "amount",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil penyewa privat berisi kontak default untuk mempercepat booking.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "defaultAddress": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "phone", "defaultAddress", "createdAt", "updatedAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Pengaturan identitas toko (nama, alamat, jam operasional, kontak, logo, stempel) dan status katalog.",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "storeName": { "type": "string", "maxLength": 80 },
+        "storeAddress": { "type": "string", "maxLength": 240 },
+        "storeHours": { "type": "string", "maxLength": 80 },
+        "storeEmail": { "type": "string", "maxLength": 120 },
+        "storePhone": { "type": "string", "maxLength": 40 },
+        "logoData": { "type": "string", "maxLength": 200000 },
+        "stampData": { "type": "string", "maxLength": 200000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seeded", "storeName", "updatedAt"]
+    },
+    "ConditionPhoto": {
+      "title": "ConditionPhoto",
+      "description": "Foto inspeksi kondisi peralatan sebelum disewa dan sesudah dikembalikan.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "equipmentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "equipmentName": { "type": "string", "maxLength": 100 },
+        "phase": { "type": "string", "enum": ["before", "after"] },
+        "conditionLabel": {
+          "type": "string",
+          "enum": ["Baik", "Lecet Ringan", "Perlu Cek", "Rusak"]
+        },
+        "note": { "type": "string", "maxLength": 300 },
+        "imageData": { "type": "string", "maxLength": 350000 },
+        "uploadedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uploaderRole": { "type": "string", "enum": ["admin", "customer"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bookingId",
+        "equipmentId",
+        "equipmentName",
+        "phase",
+        "conditionLabel",
+        "note",
+        "imageData",
+        "uploadedBy",
+        "uploaderRole",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/equipment/{equipmentId}": {
+      "schema": { "$ref": "#/entities/Equipment" },
+      "description": "Katalog peralatan kamera publik."
+    },
+    "/stock_reservations/{reservationId}": {
+      "schema": { "$ref": "#/entities/StockReservation" },
+      "description": "Jadwal blok stok non-PII untuk perhitungan ketersediaan real-time."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Dokumen booking penyewa beserta status pembayaran."
+    },
+    "/bookings/{bookingId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/BookingItem" },
+      "description": "Subcollection item peralatan per pesanan."
+    },
+    "/bookings/{bookingId}/condition_photos/{photoId}": {
+      "schema": { "$ref": "#/entities/ConditionPhoto" },
+      "description": "Subcollection foto kondisi barang sebelum dan sesudah masa sewa."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Catatan invoice dan pelunasan pembayaran."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil privat pengguna penyewa."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Pengaturan dan status sinkronisasi katalog."
+    }
+  }
+}

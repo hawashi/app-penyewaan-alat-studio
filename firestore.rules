@@ -1,0 +1,494 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        ('email' in request.auth.token && request.auth.token.email is string && request.auth.token.email.lower() == 'm.yusufhawasy@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isDateStr(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isEquipmentCategory(val) {
+      return val in ['Kamera', 'Lensa', 'Stabilizer', 'Lighting', 'Audio', 'Aksesoris'];
+    }
+
+    function isPaymentMethod(val) {
+      return val in ['qris', 'va_bca', 'va_mandiri', 'va_bni', 'ewallet_gopay', 'ewallet_ovo', 'card'];
+    }
+
+    // Validation Blueprints
+    function isValidEquipment(data) {
+      return data.keys().hasAll([
+        'name', 'brand', 'category', 'mount', 'dailyRate', 'weeklyDiscountPct',
+        'depositAmount', 'totalStock', 'condition', 'summary', 'specs',
+        'imageKey', 'featured', 'isActive', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'name', 'brand', 'category', 'mount', 'dailyRate', 'weeklyDiscountPct',
+        'depositAmount', 'totalStock', 'condition', 'summary', 'specs',
+        'imageKey', 'featured', 'isActive', 'createdAt', 'updatedAt'
+      ])
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+      && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 50
+      && isEquipmentCategory(data.category)
+      && data.mount is string && data.mount.size() >= 1 && data.mount.size() <= 40
+      && data.dailyRate is number && data.dailyRate >= 0 && data.dailyRate <= 100000000
+      && data.weeklyDiscountPct is number && data.weeklyDiscountPct >= 0 && data.weeklyDiscountPct <= 50
+      && data.depositAmount is number && data.depositAmount >= 0 && data.depositAmount <= 200000000
+      && data.totalStock is number && data.totalStock >= 0 && data.totalStock <= 100
+      && data.condition is string && data.condition.size() >= 1 && data.condition.size() <= 40
+      && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500
+      && data.specs is list && data.specs.size() <= 8
+      && (data.specs.size() == 0 || (data.specs[0] is string && data.specs[0].size() <= 80))
+      && data.imageKey is string && data.imageKey.size() >= 1 && data.imageKey.size() <= 80
+      && data.featured is bool
+      && data.isActive is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidStockReservation(data) {
+      return data.keys().hasAll([
+        'bookingId', 'equipmentId', 'ownerId', 'quantity',
+        'startDate', 'endDate', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'bookingId', 'equipmentId', 'ownerId', 'quantity',
+        'startDate', 'endDate', 'status', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.bookingId)
+      && isValidId(data.equipmentId)
+      && isValidId(data.ownerId)
+      && data.quantity is number && data.quantity >= 1 && data.quantity <= 50
+      && isDateStr(data.startDate)
+      && isDateStr(data.endDate)
+      && data.endDate >= data.startDate
+      && data.status in ['held', 'confirmed', 'cancelled', 'returned']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+        'bookingCode', 'userId', 'customerName', 'customerEmail', 'customerPhone',
+        'pickupMethod', 'deliveryAddress', 'idCardRef', 'startDate', 'endDate',
+        'rentalDays', 'subtotal', 'discountAmount', 'deliveryFee', 'depositTotal',
+        'totalAmount', 'paymentMethod', 'paymentStatus', 'bookingStatus',
+        'paymentRef', 'notes', 'itemsCount', 'itemsSummary', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'bookingCode', 'userId', 'customerName', 'customerEmail', 'customerPhone',
+        'pickupMethod', 'deliveryAddress', 'idCardRef', 'startDate', 'endDate',
+        'rentalDays', 'subtotal', 'discountAmount', 'deliveryFee', 'depositTotal',
+        'totalAmount', 'paymentMethod', 'paymentStatus', 'bookingStatus',
+        'paymentRef', 'notes', 'itemsCount', 'itemsSummary', 'createdAt', 'updatedAt'
+      ])
+      && data.bookingCode is string && data.bookingCode.size() >= 6 && data.bookingCode.size() <= 24
+      && data.bookingCode.matches('^[A-Z0-9\\-]+$')
+      && isValidId(data.userId)
+      && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
+      && data.customerEmail is string && data.customerEmail.size() >= 5 && data.customerEmail.size() <= 120
+      && data.customerPhone is string && data.customerPhone.size() >= 6 && data.customerPhone.size() <= 30
+      && data.pickupMethod in ['studio', 'delivery']
+      && data.deliveryAddress is string && data.deliveryAddress.size() <= 300
+      && data.idCardRef is string && data.idCardRef.size() >= 2 && data.idCardRef.size() <= 60
+      && isDateStr(data.startDate)
+      && isDateStr(data.endDate)
+      && data.endDate >= data.startDate
+      && data.rentalDays is number && data.rentalDays >= 1 && data.rentalDays <= 60
+      && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 1000000000
+      && data.discountAmount is number && data.discountAmount >= 0 && data.discountAmount <= 500000000
+      && data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 5000000
+      && data.depositTotal is number && data.depositTotal >= 0 && data.depositTotal <= 1000000000
+      && data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 2000000000
+      && isPaymentMethod(data.paymentMethod)
+      && data.paymentStatus in ['unpaid', 'paid', 'refunded']
+      && data.bookingStatus in ['pending_payment', 'confirmed', 'picked_up', 'returned', 'cancelled']
+      && data.paymentRef is string && data.paymentRef.size() <= 64
+      && data.notes is string && data.notes.size() <= 400
+      && data.itemsCount is number && data.itemsCount >= 1 && data.itemsCount <= 20
+      && data.itemsSummary is list && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 10
+      && data.itemsSummary[0] is string && data.itemsSummary[0].size() <= 120
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidBookingItem(data) {
+      return data.keys().hasAll([
+        'bookingId', 'equipmentId', 'name', 'brand', 'quantity',
+        'dailyRate', 'depositAmount', 'rentalDays', 'lineSubtotal'
+      ])
+      && data.keys().hasOnly([
+        'bookingId', 'equipmentId', 'name', 'brand', 'quantity',
+        'dailyRate', 'depositAmount', 'rentalDays', 'lineSubtotal'
+      ])
+      && isValidId(data.bookingId)
+      && isValidId(data.equipmentId)
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+      && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 50
+      && data.quantity is number && data.quantity >= 1 && data.quantity <= 50
+      && data.dailyRate is number && data.dailyRate >= 0 && data.dailyRate <= 100000000
+      && data.depositAmount is number && data.depositAmount >= 0 && data.depositAmount <= 200000000
+      && data.rentalDays is number && data.rentalDays >= 1 && data.rentalDays <= 60
+      && data.lineSubtotal is number && data.lineSubtotal >= 0 && data.lineSubtotal <= 1000000000;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll([
+        'bookingId', 'bookingCode', 'userId', 'method',
+        'providerLabel', 'accountCode', 'amount', 'status',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'bookingId', 'bookingCode', 'userId', 'method',
+        'providerLabel', 'accountCode', 'amount', 'status',
+        'createdAt', 'updatedAt', 'settledAt'
+      ])
+      && isValidId(data.bookingId)
+      && data.bookingCode is string && data.bookingCode.size() >= 6 && data.bookingCode.size() <= 24
+      && data.bookingCode.matches('^[A-Z0-9\\-]+$')
+      && isValidId(data.userId)
+      && isPaymentMethod(data.method)
+      && data.providerLabel is string && data.providerLabel.size() >= 2 && data.providerLabel.size() <= 60
+      && data.accountCode is string && data.accountCode.size() >= 4 && data.accountCode.size() <= 64
+      && data.amount is number && data.amount >= 0 && data.amount <= 2000000000
+      && data.status in ['pending', 'settled', 'failed', 'refunded']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp
+      && (!('settledAt' in data) || data.settledAt is timestamp);
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'email', 'phone', 'defaultAddress', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'displayName', 'email', 'phone', 'defaultAddress', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+      && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+      && data.phone is string && data.phone.size() <= 30
+      && data.defaultAddress is string && data.defaultAddress.size() <= 300
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidBrandImageData(val) {
+      return val is string && (
+        val == '' || (
+          val.size() >= 30 && val.size() <= 200000 && (
+            val[0:23] == 'data:image/jpeg;base64,' ||
+            val[0:22] == 'data:image/jpg;base64,' ||
+            val[0:22] == 'data:image/png;base64,' ||
+            val[0:23] == 'data:image/webp;base64,' ||
+            val[0:8] == 'https://'
+          )
+        )
+      );
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['seeded', 'storeName', 'updatedAt'])
+      && data.keys().hasOnly([
+        'seeded', 'storeName', 'storeAddress', 'storeHours',
+        'storeEmail', 'storePhone', 'logoData', 'stampData', 'updatedAt'
+      ])
+      && data.seeded is bool
+      && data.storeName is string && data.storeName.size() >= 2 && data.storeName.size() <= 80
+      && (!('storeAddress' in data) || (data.storeAddress is string && data.storeAddress.size() <= 240))
+      && (!('storeHours' in data) || (data.storeHours is string && data.storeHours.size() <= 80))
+      && (!('storeEmail' in data) || (data.storeEmail is string && data.storeEmail.size() <= 120))
+      && (!('storePhone' in data) || (data.storePhone is string && data.storePhone.size() <= 40))
+      && (!('logoData' in data) || isValidBrandImageData(data.logoData))
+      && (!('stampData' in data) || isValidBrandImageData(data.stampData))
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidConditionPhoto(data) {
+      return data.keys().hasAll([
+        'bookingId', 'equipmentId', 'equipmentName', 'phase',
+        'conditionLabel', 'note', 'imageData', 'uploadedBy',
+        'uploaderRole', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'bookingId', 'equipmentId', 'equipmentName', 'phase',
+        'conditionLabel', 'note', 'imageData', 'uploadedBy',
+        'uploaderRole', 'createdAt'
+      ])
+      && isValidId(data.bookingId)
+      && isValidId(data.equipmentId)
+      && data.equipmentName is string && data.equipmentName.size() >= 1 && data.equipmentName.size() <= 100
+      && data.phase in ['before', 'after']
+      && data.conditionLabel in ['Baik', 'Lecet Ringan', 'Perlu Cek', 'Rusak']
+      && data.note is string && data.note.size() <= 300
+      && data.imageData is string && data.imageData.size() >= 30 && data.imageData.size() <= 350000
+      && (
+        data.imageData[0:23] == 'data:image/jpeg;base64,' ||
+        data.imageData[0:22] == 'data:image/jpg;base64,' ||
+        data.imageData[0:22] == 'data:image/png;base64,' ||
+        data.imageData[0:23] == 'data:image/webp;base64,' ||
+        data.imageData[0:8] == 'https://'
+      )
+      && isValidId(data.uploadedBy)
+      && data.uploaderRole in ['admin', 'customer']
+      && data.createdAt is timestamp;
+    }
+
+    // 1. Equipment Catalog (Public read, Admin write)
+    match /equipment/{equipmentId} {
+      allow get: if isValidId(equipmentId);
+      allow list: if resource.data.isActive == true || isAdmin();
+      allow create: if isAdmin()
+        && isValidId(equipmentId)
+        && isValidEquipment(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(equipmentId)
+        && isValidEquipment(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(equipmentId);
+    }
+
+    // 2. Non-PII Stock Reservations (Public availability read for active holds/confirmed)
+    match /stock_reservations/{reservationId} {
+      allow get: if isValidId(reservationId);
+      allow list: if resource.data.status in ['held', 'confirmed']
+        || (isSignedIn() && resource.data.ownerId == request.auth.uid)
+        || isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(reservationId)
+        && isValidStockReservation(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'held'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/equipment/$(incoming().equipmentId))
+        && getAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.userId == request.auth.uid;
+      allow update: if isSignedIn()
+        && isValidId(reservationId)
+        && isValidStockReservation(incoming())
+        && incoming().bookingId == existing().bookingId
+        && incoming().equipmentId == existing().equipmentId
+        && incoming().ownerId == existing().ownerId
+        && incoming().quantity == existing().quantity
+        && incoming().startDate == existing().startDate
+        && incoming().endDate == existing().endDate
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && (
+          isAdmin() ||
+          (
+            isVerifiedUser()
+            && existing().ownerId == request.auth.uid
+            && existing().status in ['held', 'confirmed']
+            && (
+              (existing().status == 'held' && incoming().status == 'confirmed') ||
+              (incoming().status == 'cancelled')
+            )
+          )
+        );
+      allow delete: if isAdmin() && isValidId(reservationId);
+    }
+
+    // 3. Bookings (Owner + Admin only — PII protected)
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() && isValidId(bookingId)
+        && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().paymentStatus == 'unpaid'
+        && incoming().bookingStatus == 'pending_payment'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().userId == existing().userId
+        && incoming().bookingCode == existing().bookingCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['bookingStatus', 'paymentStatus', 'paymentRef', 'notes', 'updatedAt'])) ||
+          (
+            isVerifiedUser()
+            && existing().userId == request.auth.uid
+            && existing().bookingStatus == 'pending_payment'
+            && existing().paymentStatus == 'unpaid'
+            && incoming().paymentStatus == 'paid'
+            && incoming().bookingStatus == 'confirmed'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'bookingStatus', 'paymentRef', 'updatedAt'])
+          ) ||
+          (
+            isVerifiedUser()
+            && existing().userId == request.auth.uid
+            && existing().bookingStatus in ['pending_payment', 'confirmed']
+            && incoming().bookingStatus == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['bookingStatus', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(bookingId);
+
+      // Subcollection: Booking Line Items (Master Gate via parent booking)
+      match /items/{itemId} {
+        allow get: if isSignedIn() && isValidId(bookingId) && isValidId(itemId)
+          && (get(/databases/$(database)/documents/bookings/$(bookingId)).data.userId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn()
+          && (get(/databases/$(database)/documents/bookings/$(bookingId)).data.userId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser()
+          && isValidId(bookingId)
+          && isValidId(itemId)
+          && isValidBookingItem(incoming())
+          && incoming().bookingId == bookingId
+          && getAfter(/databases/$(database)/documents/bookings/$(bookingId)).data.userId == request.auth.uid
+          && exists(/databases/$(database)/documents/equipment/$(incoming().equipmentId));
+        allow update, delete: if isAdmin() && isValidId(bookingId) && isValidId(itemId);
+      }
+
+      // Subcollection: Before & After Condition Inspection Photos (Master Gate via parent booking)
+      match /condition_photos/{photoId} {
+        allow get: if isSignedIn() && isValidId(bookingId) && isValidId(photoId)
+          && (get(/databases/$(database)/documents/bookings/$(bookingId)).data.userId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn()
+          && (get(/databases/$(database)/documents/bookings/$(bookingId)).data.userId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser()
+          && isValidId(bookingId)
+          && isValidId(photoId)
+          && isValidConditionPhoto(incoming())
+          && incoming().bookingId == bookingId
+          && incoming().uploadedBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && (
+            (isAdmin() && incoming().uploaderRole == 'admin') ||
+            (
+              get(/databases/$(database)/documents/bookings/$(bookingId)).data.userId == request.auth.uid
+              && incoming().uploaderRole == 'customer'
+            )
+          );
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(bookingId) && isValidId(photoId)
+          && (isAdmin() || (isVerifiedUser() && existing().uploadedBy == request.auth.uid));
+      }
+    }
+
+    // 4. Payments (Owner + Admin only)
+    match /payments/{paymentId} {
+      allow get: if isSignedIn() && isValidId(paymentId)
+        && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(paymentId)
+        && isValidPayment(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && !('settledAt' in incoming())
+        && getAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.userId == request.auth.uid;
+      allow update: if isSignedIn()
+        && isValidId(paymentId)
+        && isValidPayment(incoming())
+        && incoming().bookingId == existing().bookingId
+        && incoming().bookingCode == existing().bookingCode
+        && incoming().userId == existing().userId
+        && incoming().method == existing().method
+        && incoming().providerLabel == existing().providerLabel
+        && incoming().accountCode == existing().accountCode
+        && incoming().amount == existing().amount
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'settledAt', 'updatedAt'])) ||
+          (
+            isVerifiedUser()
+            && existing().userId == request.auth.uid
+            && existing().status == 'pending'
+            && incoming().status == 'settled'
+            && ('settledAt' in incoming())
+            && incoming().settledAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'settledAt', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(paymentId);
+    }
+
+    // 5. User Profiles (Owner + Admin only)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId)
+        && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUser(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'defaultAddress', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 6. Store Settings
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list, delete: if false;
+      allow create, update: if isAdmin()
+        && isValidId(settingId)
+        && isValidSettings(incoming())
+        && incoming().updatedAt == request.time;
+    }
+
+    // 7. Admin Registry (Read self only; write via console only)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

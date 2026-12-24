@@ -1,0 +1,6 @@
+{
+  "name": "LensaKarya — Penyewaan Kamera & Studio",
+  "description": "Aplikasi penyewaan peralatan kamera profesional lengkap dengan pengecekan ketersediaan stok real-time, booking online, dan sistem pembayaran terintegrasi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
